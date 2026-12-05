@@ -1,90 +1,82 @@
-// Program za testiranje: zadatak 3
-// Strukturu Patient i klasu Clinic napisite iznad funkcije print.
+#include <algorithm>
+#include <fstream>
 #include <iostream>
-#include <queue>
-#include <stdexcept>
+#include <iterator>
 #include <string>
+#include <vector>
+#include <numeric>
+#include <stdexcept>
 
 
-struct Patient {
-	std::string name;
-	int urgency;
+template <typename T>
+class Points {
+	std::vector<int> point_list;
 public:
+	Points() {};
 
-	Patient(std::string name): name(name), urgency(0) {}
-	Patient(std::string name, int urge): name(name), urgency(urge){}
-
-	bool operator<(const Patient& other) const { return urgency < other.urgency; }
-
-};
-
-class Clinic { 
-	std::queue<Patient> regular;
-	std::priority_queue<Patient> priority;
-public:
-	void arrive(std::string pleb) {
-		Patient patient(pleb);
-		regular.push(patient);
-	}
-	void arrive_urgent(std::string vip,int importance) {
-		Patient patient(vip, importance);
-		priority.push(patient);
-	}
-
-	Patient next() {
-		if (waiting() == 0) throw std::logic_error("nitko ne ceka");
-		if (priority.size() == 0) {
-			Patient next_in_line = regular.front();
-			regular.pop();
-			return next_in_line;
+	void fetch_points() {
+		std::ifstream in("bodovi.txt");
+		std::istream_iterator<int> it(in);
+		std::istream_iterator<int> eof;
+		while (it != eof) {
+			point_list.push_back(*it);
+			++it;
 		}
-		Patient next_in_line = priority.top();
-		priority.pop();
-		return next_in_line;
-
 	}
 
-	size_t waiting() {
-		return regular.size() + priority.size();
-	}               
+	void print() {
+		std::ostream_iterator<int> cout_it(std::cout, " ");
+		std::copy(point_list.begin(), point_list.end(), cout_it);
+	}
+
+	bool all_of() {
+		return std::all_of(point_list.begin(), point_list.end(),
+			[](int s) { return s >= 0 && s <= 100; });
+	}
+
+	double average() {
+		double sum = std::accumulate(point_list.begin(), point_list.end(), 0.0);
+		double how_many = point_list.size();
+		return sum / how_many;
+	}
+
+	void passes() {
+		auto n = std::count_if(point_list.begin(), point_list.end(),
+			[](int a) { return a > 50; });
+		std::cout << n << " ih je proslo." << "\n";
+	}
+
+	int biggest() {
+		if (point_list.empty()) {
+			throw std::logic_error("nema brojeva");
+		}
+		return *std::max_element(point_list.begin(), point_list.end());
+	}
+
+	void write_passed() {
+		std::ofstream out("prolaz.txt");
+		std::ostream_iterator<int> out_it(out, " ");
+		std::copy_if(point_list.begin(), point_list.end(), out_it,
+			[](int a) { return a > 50; });
+	}
 };
-
-void print(const Patient& p) {
-	std::cout << "pregled: " << p.name << " (" << p.urgency << ")\n";
-}
-
-
 
 int main() {
-	Clinic clinic;
-	clinic.arrive("Ana");
-	clinic.arrive("Marko");
-	clinic.arrive_urgent("Ivo", 3);                     // ime, hitnost
-	clinic.arrive("Petra");
-	clinic.arrive_urgent("Lucija", 5);
-	std::cout << "ceka: " << clinic.waiting() << '\n';
+	Points<int> p;
+	p.fetch_points();
 
-	print(clinic.next());
-	print(clinic.next());
-	clinic.arrive_urgent("Tomislav", 4);
-	while (clinic.waiting() > 0)
-		print(clinic.next());
+	if (p.all_of() == false) {
+		std::cout << "Ne valjaju svi brojevi u txt-u\n";
+	};
 
-	try {
-		clinic.next();
-	}
-	catch (const std::logic_error& e) {
-		std::cout << "greska: " << e.what() << '\n';
-	}
-}
+	std::cout << "Pronadeni brojevi: " << "\n"; 
+	p.print();
+	std::cout << "\n";
 
-/* Ocekivani ispis:
-ceka: 5
-pregled: Lucija (5)
-pregled: Ivo (3)
-pregled: Tomislav (4)
-pregled: Ana (0)
-pregled: Marko (0)
-pregled: Petra (0)
-greska: nitko ne ceka
-*/
+	std::cout << "Prosjek: " << p.average() << "\n";
+	p.passes();
+	std::cout << "Najvise bodova: " << p.biggest() << "\n";
+
+	p.write_passed();
+};
+
